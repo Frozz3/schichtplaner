@@ -8,4 +8,4 @@ Gemeinsamer Schicht- und Terminplaner für zwei Personen, als Web-App für den H
 
 Hier liegt nur der Programmcode. Termine und Schichten stehen ausschließlich in der Datenbank und sind nur für die beiden angemeldeten Personen lesbar. Der Schlüssel in `app.js` ist der öffentliche Schlüssel von Supabase, den Schutz übernehmen die Zugriffsregeln der Datenbank.
 
-Schrift: Figtree (OFL). Bibliothek: supabase-js (MIT).
+Bibliothek: supabase-js (MIT).
