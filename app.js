@@ -18,8 +18,9 @@ const KAT={geb:['Geburtstag','<path d="M4 20h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2
 const ik=(k,x='')=>KAT[k]?`<svg class="k" viewBox="0 0 24 24" aria-hidden="true" ${x}>${KAT[k][1]}</svg>`:'';
 
 const fc={};function FT(s){const y=+s.slice(0,4);if(!fc[y]){const a=y%19,b=y/100|0,c=y%100,e=(b-(b/4|0)-((8*b+13)/25|0)+19*a+15)%30,g=e-((e/28|0)*(1-(29/(e+1)|0)*((21-a)/11|0))),j=(y+(y/4|0)+g+2-b+(b/4|0))%7,l=g-j,m=3+((l+40)/44|0),t=l+28-31*(m/4|0),o=y+'-'+p2(m)+'-'+p2(t);
- fc[y]={[y+'-01-01']:'Neujahr',[add(o,-2)]:'Karfreitag',[add(o,1)]:'Ostermontag',[y+'-05-01']:'Tag der Arbeit',[add(o,39)]:'Himmelfahrt',[add(o,50)]:'Pfingstmontag',[y+'-10-03']:'Tag der Deutschen Einheit',[y+'-10-31']:'Reformationstag',[y+'-12-25']:'1. Weihnachtstag',[y+'-12-26']:'2. Weihnachtstag'}}return fc[y][s]}
+ fc[y]={[y+'-01-01']:'Neujahr',[add(o,-2)]:'Karfreitag',[o]:'Ostersonntag',[add(o,1)]:'Ostermontag',[y+'-05-01']:'Tag der Arbeit',[add(o,39)]:'Christi Himmelfahrt',[add(o,49)]:'Pfingstsonntag',[add(o,50)]:'Pfingstmontag',[y+'-10-03']:'Tag der Deutschen Einheit',[y+'-10-31']:'Reformationstag',[y+'-12-25']:'1. Weihnachtstag',[y+'-12-26']:'2. Weihnachtstag'}}return fc[y][s]}
 
+const FK={Neujahr:'Neujahr',Karfreitag:'Karfr.',Ostersonntag:'Ostern',Ostermontag:'Ostern','Tag der Arbeit':'1. Mai','Christi Himmelfahrt':'Himmelf.',Pfingstsonntag:'Pfingst.',Pfingstmontag:'Pfingst.','Tag der Deutschen Einheit':'Einheit',Reformationstag:'Reform.','1. Weihnachtstag':'Weihn.','2. Weihnachtstag':'Weihn.'};
 const leer=()=>({v:2,namen:{},farben:{},typen:[],tage:{},termine:[]});
 // Zustand und bestätigter Serverstand liegen in EINEM Eintrag, damit sie nie auseinanderlaufen
 const nsw='switch'in HTMLInputElement.prototype;document.documentElement.classList.toggle('nsw',nsw);
@@ -56,8 +57,9 @@ function blatt(ym){
  const[y,m]=ym.split('-').map(Number);
  const e=ym+'-01',a=add(e,-wd(e)),n=Math.ceil((wd(e)+new Date(y,m,0).getDate())/7)*7;let h='';
  for(let i=0;i<n;i++){const s=add(a,i),f=FT(s),l=sch(s,wer),T=ter(s,wer),bo=wer==='ab'&&frei(s);
-  h+=`<button class="d${s.slice(0,7)!==ym?' out':''}${bo?' both':''}${f?' hol':''}${s===sel?' sel':''}${s===heute()?' now':''}" data-a="tag" data-s="${s}" aria-label="${esc(lang(s,{weekday:'long',day:'numeric',month:'long'})+(f?', '+f:'')+l.map(x=>', '+name(x.p)+' '+typ(x.t).name).join('')+T.map(e=>', Termin '+(e.p==='ab'?'gemeinsam':name(e.p))+': '+titel(e,s)).join('')+(bo?', beide frei':''))}"><b><span>${+s.slice(8)}</span>${bo?HERZ:''}</b>${l.slice(0,3).map(x=>`<span class="c${wer==='ab'&&x.p==='b'?' o':''}" ${st(typ(x.t).farbe)}>${esc(wer==='ab'?typ(x.t).kz:typ(x.t).name)}</span>`).join('')}${T.length?`<span class="dots">${T.slice(0,3).map(e=>e.k==='geb'?ik('geb',`style="color:var(--${e.p==='ab'?'acc':'p'+e.p})"`):M(e.p)).join('')}</span>`:''}</button>`}
+  h+=`<button class="d${s.slice(0,7)!==ym?' out':''}${bo?' both':''}${f?' hol':''}${s===sel?' sel':''}${s===heute()?' now':''}" data-a="tag" data-s="${s}" aria-label="${esc(lang(s,{weekday:'long',day:'numeric',month:'long'})+(f?', '+f:'')+l.map(x=>', '+name(x.p)+' '+typ(x.t).name).join('')+T.map(e=>', Termin '+(e.p==='ab'?'gemeinsam':name(e.p))+': '+titel(e,s)).join('')+(bo?', beide frei':''))}"><b><span>${+s.slice(8)}</span>${bo?HERZ:''}</b>${f?`<span class="ft">${FK[f]}</span>`:''}${l.slice(0,3).map(x=>`<span class="c${wer==='ab'&&x.p==='b'?' o':''}" ${st(typ(x.t).farbe)}>${esc(wer==='ab'?typ(x.t).kz:typ(x.t).name)}</span>`).join('')}${T.length?`<span class="dots">${T.slice(0,3).map(e=>e.k==='geb'?ik('geb',`style="color:var(--${e.p==='ab'?'acc':'p'+e.p})"`):M(e.p)).join('')}</span>`:''}</button>`}
  return h}
+const FAHNE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2 4 2 4H6"/></svg>';
 function drawKal(){if(gleitet){nachher=true;return}
  const[y,m]=ym.split('-').map(Number);$('mon').innerHTML=`${MON[m-1]} <small>${y}</small>`;
  const sig=name('a')+'|'+name('b'),w=$('who');if(w.dataset.sig!==sig){w.dataset.sig=sig;w.innerHTML=[['ab','Beide'],['a',name('a')],['b',name('b')]].map(([k,n])=>`<button data-a="wer" data-k="${k}">${M(k)}${esc(n)}</button>`).join('')}
@@ -65,9 +67,9 @@ function drawKal(){if(gleitet){nachher=true;return}
  $('grid').innerHTML=blatt(ym);
  const f=FT(sel),l=sch(sel,wer),T=ter(sel,wer),z=zuzweit(sel),ganz=frei(sel);
  const katn=Object.keys(KAT).filter(k=>S.termine.some(e=>e.k===k));if(kf&&!katn.includes(kf))kf='';
- let next='';for(let i=kf?0:1,c=0,max=kf?15:4;i<(kf?365:60)&&c<max;i++){const s=add(heute(),i);for(const x of ter(s,wer)){if(c>=max)break;if(kf&&x.k!==kf||s!==x.date&&x.to!==x.date&&trifft(x,add(s,-1)))continue;c++;next+=terRow(x,s,true)}}
+ let next='';for(let i=kf?0:1,c=0,max=kf?15:4;i<(kf?365:60)&&c<max;i++){const s=add(heute(),i),ff=!kf&&FT(s);if(ff)next+=`<div class="row fz mitbild"><span class="tag t">${+s.slice(8)}.${+s.slice(5,7)}.</span><span><strong>${esc(ff)}</strong><span class="mut sub">${FAHNE}Feiertag, ${esc(lang(s,{weekday:'long'}))}</span></span></div>`;for(const x of ter(s,wer)){if(c>=max)break;if(kf&&x.k!==kf||s!==x.date&&x.to!==x.date&&trifft(x,add(s,-1)))continue;c++;next+=terRow(x,s,true)}}
  let nf='';for(let i=1;i<90;i++){const s=add(heute(),i);if(frei(s)){nf=s;break}}
- $('day').innerHTML=`<h2>${esc(lang(sel,{weekday:'long',day:'numeric',month:'long'}))}</h2>${f?`<p class="mut">${esc(f)}</p>`:''}`+
+ $('day').innerHTML=`<h2>${esc(lang(sel,{weekday:'long',day:'numeric',month:'long'}))}</h2>${f?`<p class="ftag">${FAHNE}Feiertag: ${esc(f)}</p>`:''}`+
  (malen!==null?'':`${z.length||ganz?`<div class="zu">${HERZ}<span><strong>${ganz?'Ihr habt beide frei':'Zeit zu zweit'}</strong><br>${ganz?'Den ganzen Tag':z.map(r=>r[0]<=480?'bis '+hm(r[1]):r[1]>=1380?'ab '+hm(r[0]):hm(r[0])+' bis '+hm(r[1])).join(' und ')+' Uhr'}</span></div>`:''}
  <div class="li">${l.map(x=>{const t=typ(x.t),[a,b]=zeit(x);return wisch(`<button class="row" data-a="schicht" data-p="${x.p}" data-t="${esc(x.t)}"><span class="tag${x.p==='b'?' o':''}" ${st(t.farbe)}>${esc(t.kz)}</span><span><strong>${esc(t.name)}</strong><span class="mut">${esc(name(x.p))}${a&&b?`, ${a} bis ${b}`:''}${x.n?'<br>'+esc(x.n):''}</span></span>${PFEIL}</button>`,`data-a="wegS" data-p="${x.p}" data-t="${esc(x.t)}"`)}).join('')}${T.map(x=>terRow(x,sel)).join('')}
  <button class="row tat mitbild" data-a="neu"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Termin eintragen</span></button><button class="row tat mitbild" data-a="malen"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span>Schichten eintragen</span></button></div>
