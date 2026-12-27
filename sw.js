@@ -1,5 +1,5 @@
 // Hält die App ohne Internet nutzbar. Mit Internet kommt immer die neueste Version.
-const C = 'planer-9', D = ['./', 'app.js', 'sync.js', 'waren.js', 'produkte-3a.webp', 'produkte-3b.webp', 'supabase.js', 'widget.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+const C = 'planer-10', D = ['./', 'app.js', 'sync.js', 'waren.js', 'produkte-4a.webp', 'produkte-4b.webp', 'supabase.js', 'widget.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(D)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('planer-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
