@@ -273,9 +273,10 @@ let kl='';try{kl=localStorage.getItem(K+'-laden')||''}catch{}if(!LAEDEN.includes
 // Preis im gewählten Laden. Gibt es dort keinen, der zuletzt gemeldete aus einem anderen Laden.
 function preis(w,l){const p=w.pr||{};if(l?p[l]:p[''])return{c:p[l][0],d:p[l][1],a:p[l][2],l};const k=Object.keys(p).sort((a,b)=>p[a][1]<p[b][1]?1:-1)[0];return k===undefined?null:{c:p[k][0],d:p[k][1],a:p[k][2],l:k,fremd:!!l&&k!==''}}
 const grund=(w,c)=>w.q>0&&c?`${euro(c*1000/w.q)}/${w.e==='g'?'kg':'l'}`:'';
-const pbild=w=>w.i?`<span class="pb"><img src="${esc(w.i)}" alt="" loading="lazy" decoding="async"></span>`:`<span class="pb leer">${KORB}</span>`;
+const pbild=w=>w.i?`<span class="pb leer">${KORB}<img src="${esc(w.i)}" alt="" loading="lazy" decoding="async"></span>`:`<span class="pb leer">${KORB}</span>`;
 const woher=p=>!p?'':(p.a==='e'?'Von euch eingetragen am ':p.a==='a'?'Angebot, gemeldet am ':'Gemeldet am ')+tagKurz(p.d)+(p.l?(p.fremd?', nur bei ':' bei ')+p.l:'');
-document.addEventListener('error',e=>{const b=e.target.closest?.('.pb');if(b&&e.target.tagName==='IMG'){b.className='pb leer';b.innerHTML=KORB}},true);
+// Der Korb bleibt stehen, bis das Bild wirklich da ist
+document.addEventListener('load',e=>{const b=e.target.closest?.('.pb');if(b&&e.target.tagName==='IMG')b.classList.remove('leer')},true);
 function kaufRow(x){const w=ware(x),p=preis(w,x.l),m=x.m||1;return wisch(`<div class="row ware mitbild${x.ok?' ok':''}"><button class="haken" data-a="khak" data-id="${esc(x.id)}" aria-pressed="${!!x.ok}" aria-label="${esc(w.n)} ${x.ok?'zurück auf die Liste':'abhaken'}"><i>${HAKEN}</i></button><button class="winf" data-a="kauf" data-id="${esc(x.id)}">${pbild(w)}<span><strong>${m>1?m+' × ':''}${esc(w.n)}</strong><span class="mut">${esc([w.b,w.g,x.nt].filter(Boolean).join(', '))}</span></span>${p?`<span class="preis">${euro(p.c*m)}${p.l&&p.l!==(x.l||'')?`<small>bei ${esc(p.l)}</small>`:p.a==='a'?'<small>Angebot</small>':''}</span>`:''}</button></div>`,`data-a="wegK" data-id="${esc(x.id)}"`)}
 const summe=l=>{let c=0,o=0;for(const x of l){const p=preis(ware(x),x.l);p?c+=p.c*(x.m||1):o++}return{c,o}};
 function drawKauf(){const offenL=S.kauf.filter(x=>!x.ok).sort((a,b)=>(a.o||0)-(b.o||0)),fertigL=S.kauf.filter(x=>x.ok).sort((a,b)=>b.ok-a.ok),g=new Map();for(const l of[...LAEDEN,'']){const t=offenL.filter(x=>(LAEDEN.includes(x.l)?x.l:'')===l);if(t.length)g.set(l,t)}

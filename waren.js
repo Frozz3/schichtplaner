@@ -18,7 +18,7 @@ window.Waren = (() => {
   function menge(text, zahl, einheit) {
     let q = +zahl || 0, e = String(einheit || '').toLowerCase(), t = String(text || '').trim();
     t = t.replace(/^(\d+)\s*rolls?$/i, '$1 Rollen').replace(/^\d+\s*(pkg|pack|unit)s?$/i, '');
-    if (/^\d+\s*pcs$/i.test(t)) { const n = parseInt(t); return { g: n > 1 ? n + ' Stück' : '', q: 0, e: '' }; }
+    if (/^\d+(?:[.,]0)?\s*(pcs)?$/i.test(t)) { const n = parseInt(t); return { g: n > 1 ? n + ' Stück' : '', q: 0, e: '' }; }
     if (!q || !e) { const m = t.replace(',', '.').match(/^(?:ca\.? ?)?(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|l|liter)\b\.?$/i); if (m) { q = +m[1]; e = m[2].toLowerCase(); if (e === 'liter') e = 'l'; if (e === 'kg' || e === 'l') { q *= 1000; e = e === 'kg' ? 'g' : 'ml'; } if (e === 'cl') { q *= 10; e = 'ml'; } } }
     if (!(q > 0) || !['g', 'ml'].includes(e)) return { g: t.slice(0, 24), q: 0, e: '' };
     // Mehrfachpackungen wie "6 x 1,5 l" so zeigen, wie sie auf der Packung stehen
