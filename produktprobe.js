@@ -1,10 +1,6 @@
 (async()=>{const o=document.getElementById('o');o.textContent='';const w=x=>o.textContent+=x+'\n';
-const S='https://search.openfoodfacts.org/search?',P='https://prices.openfoodfacts.org/api/v1/';
-const j=async u=>{const t=Date.now(),r=await fetch(u,{headers:{'X-User-Agent':'Schichtplaner/1.0 (github.com/Frozz3/schichtplaner)'}});const d=await r.json();w(`[${r.status} ${Date.now()-t} ms] ${u}`);return d};
-const codes=[];
-for(const q of['hafermilch','ja! milch 3,5%','barilla spaghetti','tofu natur'])try{const d=await j(S+new URLSearchParams({q:q.replace(/[:"()!/\\]/g,' ')+' countries_tags:"en:germany"',langs:'de,en',page_size:12,boost_phrase:'true'}));w('Treffer '+d.count);if(q==='hafermilch')w('Felder: '+Object.keys(d.hits[0]).join(' ')+'\n'+JSON.stringify(d.hits[0]).slice(0,2500));
-for(const h of d.hits){codes.push(h.code);w([h.code,h.product_name_de||h.product_name,JSON.stringify(h.brands),h.quantity,h.product_quantity,JSON.stringify(h.stores),h.image_front_small_url,h.unique_scans_n].join(' | '))}}catch(e){w('FEHLER '+q+' '+e)}
-try{const d=await j(P+'prices?'+new URLSearchParams({product_code__in:codes.join(','),location__osm_address_country_code:'DE',order_by:'-date',size:100}));w('Preise '+d.total);for(const x of d.items)w([x.product_code,x.product?.product_name,x.price,x.currency,x.price_is_discounted,x.price_without_discount,x.date,x.location?.osm_brand,x.location?.osm_name,x.location?.osm_address_city].join(' | '))}catch(e){w('FEHLER Preise '+e)}
-try{const d=await j(P+'prices?'+new URLSearchParams({location__osm_address_country_code:'DE',order_by:'-date',size:15,type:'PRODUCT'}));w('Preise in DE gesamt '+d.total);for(const x of d.items)w([x.product_code,x.product?.product_name,x.product?.product_quantity,x.product?.image_url,x.price,x.date,x.location?.osm_name].join(' | '))}catch(e){w('FEHLER '+e)}
-try{const d=await j(P+'prices?'+new URLSearchParams({location__osm_address_country_code:'DE',size:1,date__gte:'2026-09-27'}));w('davon letzte 3 Monate '+d.total)}catch(e){w('FEHLER '+e)}
+const S='https://search.openfoodfacts.org/search?';let erst=true;
+const V=[{q:'hafermilch',page_size:3},{q:'hafermilch countries_tags:"en:germany"',page_size:3},{q:'hafermilch countries:"en:germany"',page_size:3},{q:'hafermilch countries:"en:germany"',langs:'de,en',page_size:3},{q:'hafermilch',langs:'de',page_size:3,boost_phrase:'true'}];
+for(const p of V)try{const r=await fetch(S+new URLSearchParams(p)),d=await r.json();w(r.status+' '+JSON.stringify(p)+' '+(d.count??JSON.stringify(d).slice(0,500)));if(d.hits){if(erst){erst=false;const h=d.hits[0];w('Felder: '+Object.keys(h).join(' '));for(const k of Object.keys(h))if(/image|store|quantity|brand|name|categor|countr/.test(k))w('  '+k+': '+JSON.stringify(h[k]).slice(0,350))}
+for(const h of d.hits)w('  '+[h.code,JSON.stringify(h.product_name),JSON.stringify(h.brands),h.quantity].join(' | '))}}catch(e){w('FEHLER '+JSON.stringify(p)+e)}
 w('FERTIG')})();
