@@ -53,7 +53,7 @@ window.Waren = (() => {
       zeiten.push(Date.now());
       const teil = x => `product_name:${x}* OR product_name:${x}${x.length > 3 ? ` OR product_name:*${x}` : ''} OR brands:${x}*`;
       const q = w.map(x => `(${teil(x)}${ANDERS[glatt(x)] ? ' OR ' + teil(ANDERS[glatt(x)]) : ''})`).join(' ') + ' countries:"en:germany"';
-      const r = await fetch(SUCHE + new URLSearchParams({ q, langs: 'de', page_size: 100, sort_by: '-unique_scans_n', fields: 'code,product_name,product_name_de,brands,images.selected.front,unique_scans_n' }), { signal: c.signal, credentials: 'omit' });
+      const r = await fetch(SUCHE + new URLSearchParams({ q, langs: 'de', page_size: 100, sort_by: '-unique_scans_n', fields: 'code,product_name,product_name_de,brands,images,unique_scans_n' }), { signal: c.signal, credentials: 'omit' });
       if (!r.ok) throw Error('Antwort ' + r.status); const d = await r.json(); if (!d.hits) throw Error('keine Antwort');
       for (const h of d.hits) {
         const code = String(h.code || ''), n = String(h.product_name_de || h.product_name || '').trim(), i = bild(code, h.images);
