@@ -10,6 +10,8 @@ window.Abgleich = (() => {
     for (const t of S.typen) { const { id, ...r } = t; m.set('typ|' + id, canon(r)); }
     for (const e of S.termine) { const { id, ...r } = e; m.set('termin|' + id, canon(r)); }
     for (const s in S.tage) for (const x of S.tage[s]) m.set('schicht|' + s + '_' + x.p + '_' + x.t, canon({ s, ...x }));
+    for (const { id, ...r } of S.kauf || []) m.set('kauf|' + id, canon(r));
+    for (const id in S.waren || {}) m.set('ware|' + id, canon(S.waren[id]));
     for (const p of ['a', 'b']) { if (S.namen[p]) m.set('einst|name-' + p, canon({ v: S.namen[p] })); if (S.farben?.[p]) m.set('einst|farbe-' + p, canon({ v: S.farben[p] })); }
     return m;
   }
@@ -23,14 +25,20 @@ window.Abgleich = (() => {
       if (d) { const { s: _, ...x } = d; l.push({ ...x, p, t }); }
       if (l.length) S.tage[s] = l; else delete S.tage[s];
     }
+    if (art === 'kauf') { S.kauf = (S.kauf || []).filter(x => x.id !== id); if (d) S.kauf.push({ ...d, id }); }
+    if (art === 'ware') { S.waren = S.waren || {}; if (d) S.waren[id] = d; else delete S.waren[id]; }
     if (art === 'einst') { const [w, p] = id.split('-'); const z = w === 'name' ? S.namen : w === 'farbe' ? (S.farben = S.farben || {}) : null; if (z) { if (d) z[p] = d.v; else delete z[p]; } }
   }
   const offen = (S, basis) => { const j = flach(S), r = []; for (const [k, v] of j) if (basis[k] !== v) r.push([k, v]); for (const k in basis) if (!j.has(k)) r.push([k, null]); return r; };
+
+  // Einkaufsliste und Produkte liegen in einer eigenen Tabelle. Unbekannte Arten bleiben unberührt, sonst würde eine alte App sie löschen.
+  const TAB = { typ: 'planer_eintrag', termin: 'planer_eintrag', schicht: 'planer_eintrag', einst: 'planer_eintrag', kauf: 'planer_einkauf', ware: 'planer_einkauf' };
 
   // Zeilen vom Server übernehmen. Eigene, noch nicht gesendete Änderungen bleiben stehen.
   function empfange(S, basis, zeilen) {
     const j = flach(S); let neu = false;
     for (const z of zeilen) {
+      if (!TAB[z.art]) continue;
       const k = z.art + '|' + z.id, v = z.geloescht ? undefined : canon(z.daten), alt = basis[k], hier = j.get(k);
       if (v === undefined) delete basis[k]; else basis[k] = v;
       if (hier === alt && hier !== v) { setze(S, k, v === undefined ? null : z.daten); if (v === undefined) j.delete(k); else j.set(k, v); neu = true; }
@@ -40,25 +48,25 @@ window.Abgleich = (() => {
   }
 
   function starte({ db, haushalt, hole, speichere, gezeigt, zustand }) {
-    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = m.bis || '', laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000;
-    const merke = () => speichere.sichern({ basis, bis });
-    async function ziehen() {
+    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = { planer_eintrag: m.bis || '', planer_einkauf: m.bis2 || '' }, laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000;
+    const merke = () => speichere.sichern({ basis, bis: bis.planer_eintrag, bis2: bis.planer_einkauf });
+    async function ziehen(tab) {
       // etwas überlappen, falls zwei Handys genau gleichzeitig gespeichert haben
-      let ab = bis ? new Date(Date.parse(bis) - 120000).toISOString() : '1970-01-01T00:00:00Z', von = 0, neu = false, max = bis;
+      const seit = bis[tab]; let ab = seit ? new Date(Date.parse(seit) - 120000).toISOString() : '1970-01-01T00:00:00Z', von = 0, neu = false, max = seit;
       for (;;) {
-        const { data, error } = await db.from('planer_eintrag').select('art,id,daten,geloescht,geaendert').eq('haushalt', haushalt).gte('geaendert', ab).order('geaendert').order('art').order('id').range(von, von + 499);
+        const { data, error } = await db.from(tab).select('art,id,daten,geloescht,geaendert').eq('haushalt', haushalt).gte('geaendert', ab).order('geaendert').order('art').order('id').range(von, von + 499);
         if (error) throw error;
         if (empfange(hole(), basis, data)) neu = true;
         if (data.length && (!max || data[data.length - 1].geaendert > max)) max = data[data.length - 1].geaendert;
         if (data.length < 500) break; von += 500;
       }
-      bis = max; return neu;
+      bis[tab] = max; return neu;
     }
-    async function senden() {
-      const l = offen(hole(), basis);
+    async function senden(tab) {
+      const l = offen(hole(), basis).filter(([k]) => TAB[k.slice(0, k.indexOf('|'))] === tab);
       for (let i = 0; i < l.length; i += 300) {
         const teil = l.slice(i, i + 300), rows = teil.map(([k, v]) => { const n = k.indexOf('|'); return { haushalt, art: k.slice(0, n), id: k.slice(n + 1), daten: v === null ? {} : JSON.parse(v), geloescht: v === null }; });
-        const { error } = await db.from('planer_eintrag').upsert(rows, { onConflict: 'haushalt,art,id' });
+        const { error } = await db.from(tab).upsert(rows, { onConflict: 'haushalt,art,id' });
         if (error) throw error;
         for (const [k, v] of teil) if (v === null) delete basis[k]; else basis[k] = v;
         merke();
@@ -67,7 +75,8 @@ window.Abgleich = (() => {
     async function runde() {
       if (aus) return; if (navigator.onLine === false) { zustand('offline'); clearTimeout(uhr); uhr = setTimeout(runde, 15000); return; } if (laeuft) { nochmal = true; return; }
       laeuft = true; nochmal = false; clearTimeout(uhr);
-      try { zustand('laedt'); if (await ziehen()) gezeigt(); merke(); await senden(); warte = 3000; zustand('ok'); }
+      // erst der Kalender, dann der Einkauf: klemmt das eine, läuft das andere trotzdem
+      try { zustand('laedt'); for (const tab of ['planer_eintrag', 'planer_einkauf']) { if (await ziehen(tab)) gezeigt(); merke(); await senden(tab); } warte = 3000; zustand('ok'); }
       catch (e) { zustand(navigator.onLine === false ? 'offline' : 'fehler', e); if (!aus) { uhr = setTimeout(runde, warte); warte = Math.min(warte * 2, 60000); } }
       laeuft = false; if (nochmal && !aus) runde();
     }
@@ -76,7 +85,7 @@ window.Abgleich = (() => {
     function lausche() {
       if (kanal && ['joined', 'joining'].includes(kanal.state)) return;
       if (kanal) db.removeChannel(kanal);
-      kanal = db.channel('planer-' + haushalt).on('postgres_changes', { event: '*', schema: 'public', table: 'planer_eintrag', filter: 'haushalt=eq.' + haushalt }, bald).subscribe(s => { if (s === 'SUBSCRIBED') bald(); });
+      kanal = db.channel('planer-' + haushalt).on('postgres_changes', { event: '*', schema: 'public', table: 'planer_eintrag', filter: 'haushalt=eq.' + haushalt }, bald).on('postgres_changes', { event: '*', schema: 'public', table: 'planer_einkauf', filter: 'haushalt=eq.' + haushalt }, bald).subscribe(s => { if (s === 'SUBSCRIBED') bald(); });
     }
     addEventListener('online', wach); addEventListener('pageshow', wach); document.addEventListener('visibilitychange', wach);
     const takt = setInterval(() => { if (document.visibilityState === 'visible') bald(); }, 60000);
