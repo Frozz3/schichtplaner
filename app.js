@@ -265,56 +265,47 @@ A.raus=()=>frage('Deine Einträge bleiben gespeichert. Zum Anmelden brauchst du 
 const abmelden=async()=>{if(sync.offen()){await sync.jetzt();if(sync.offen())return meldung('Es sind noch Änderungen nicht gesendet. Bitte erst mit dem Internet verbinden.')}sync.ende();sync=null;await db.auth.signOut({scope:'local'});for(const k of[K,K+'-ich'])localStorage.removeItem(k);S=leer();undo=[];tab='kal';zeigStart('login')};
 
 // ---------- Einkaufsliste ----------
-// S.kauf: was auf der Liste steht. S.waren: Produkte, die ihr schon hattet, mit Name und Bild
-const LAEDEN=Waren.laeden,HAKEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>',PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',LUPE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4 4"/></svg>',KORB='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16l-1.500 10h-13zM8.500 10 11 4M15.500 10 13 4"/></svg>';
+// S.kauf: was auf der Liste steht. S.waren: Produkte, die ihr schon hattet, mit Name und Anzahl der Einkäufe. Bild und Abteilung kommen aus waren.js
+const HAKEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>',PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',LUPE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4 4"/></svg>',KORB='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16l-1.500 10h-13zM8.500 10 11 4M15.500 10 13 4"/></svg>';
 const ware=x=>S.waren[x.w]||{n:x.n||'Produkt'};
-let kl='';try{kl=localStorage.getItem(K+'-laden')||''}catch{}if(!LAEDEN.includes(kl))kl='';
-// Bilder, die schon einmal da waren, kommen beim Weitertippen ohne Flackern zurück. Sonst steht dort so lange ein Korb
-const bildDa=new Set(),pbild=w=>w.i?`<span class="pb${bildDa.has(w.i)?'':' leer'}">${KORB}<img src="${esc(w.i)}" alt="" decoding="${bildDa.has(w.i)?'sync':'async'}"></span>`:`<span class="pb leer">${KORB}</span>`;
-document.addEventListener('load',e=>{const b=e.target.closest?.('.pb');if(b&&e.target.tagName==='IMG'){b.classList.remove('leer');bildDa.add(e.target.getAttribute('src'))}},true);
-function kaufRow(x){const w=ware(x),m=x.m||1;return wisch(`<div class="row ware mitbild${x.ok?' ok':''}"><button class="haken" data-a="khak" data-id="${esc(x.id)}" aria-pressed="${!!x.ok}" aria-label="${esc(w.n)} ${x.ok?'zurück auf die Liste':'abhaken'}"><i>${HAKEN}</i></button><button class="winf" data-a="kauf" data-id="${esc(x.id)}">${pbild(w)}<span><strong>${m>1?m+' × ':''}${esc(w.n)}</strong>${x.nt?`<span class="mut">${esc(x.nt)}</span>`:''}</span></button></div>`,`data-a="wegK" data-id="${esc(x.id)}"`)}
-function drawKauf(){const offenL=S.kauf.filter(x=>!x.ok).sort((a,b)=>(a.o||0)-(b.o||0)),fertigL=S.kauf.filter(x=>x.ok).sort((a,b)=>b.ok-a.ok),g=new Map();for(const l of[...LAEDEN,'']){const t=offenL.filter(x=>(LAEDEN.includes(x.l)?x.l:'')===l);if(t.length)g.set(l,t)}
+const pbild=(id,n)=>{const p=Waren.finde(id,n);return p?`<span class="pb"><i style="background-position:${Waren.ort(p.i)}"></i></span>`:`<span class="pb leer">${KORB}</span>`};
+const abteilung=x=>Waren.finde(x.w,ware(x).n)?.k??Waren.abteilungen.length-1;
+function kaufRow(x){const w=ware(x),m=x.m||1;return wisch(`<div class="row ware mitbild${x.ok?' ok':''}"><button class="haken" data-a="khak" data-id="${esc(x.id)}" aria-pressed="${!!x.ok}" aria-label="${esc(w.n)} ${x.ok?'zurück auf die Liste':'abhaken'}"><i>${HAKEN}</i></button><button class="winf" data-a="kauf" data-id="${esc(x.id)}">${pbild(x.w,w.n)}<span><strong>${m>1?m+' × ':''}${esc(w.n)}</strong>${x.nt?`<span class="mut">${esc(x.nt)}</span>`:''}</span></button></div>`,`data-a="wegK" data-id="${esc(x.id)}"`)}
+function drawKauf(){const offenL=S.kauf.filter(x=>!x.ok).sort((a,b)=>(a.o||0)-(b.o||0)),fertigL=S.kauf.filter(x=>x.ok).sort((a,b)=>b.ok-a.ok),g=new Map();for(const x of offenL){const k=abteilung(x);g.has(k)||g.set(k,[]);g.get(k).push(x)}
  const n=offenL.length;
  $('v-kauf').innerHTML=`<div class="top"><h1>Einkauf</h1></div>${n?`<p class="mut" style="padding:0 4px 12px">Noch ${n} ${n===1?'Produkt':'Produkte'}</p>`:''}
  <button class="suchf" data-a="ksuche">${LUPE}<span>Produkt suchen</span></button>
- ${[...g].map(([l,t])=>`<h3 class="lh">${l?esc(l):g.size>1?'Egal wo':'Auf der Liste'}</h3><div class="li">${t.map(kaufRow).join('')}</div>`).join('')}
+ ${[...g].sort((a,b)=>a[0]-b[0]).map(([k,t])=>`<h3 class="lh">${Waren.abteilungen[k]}</h3><div class="li">${t.map(kaufRow).join('')}</div>`).join('')}
  ${n||fertigL.length?'':'<p class="mut" style="text-align:center;padding:44px 24px 20px">Eure Liste ist leer.<br>Was du hier einträgst, seht ihr beide sofort.</p>'}
- ${fertigL.length?`<h3 class="lh">Im Wagen</h3><div class="li">${fertigL.map(kaufRow).join('')}</div><div class="li" style="margin-top:22px"><button class="row mitte" data-a="kfertig" style="font-weight:600">Einkauf abschließen</button></div><p class="lf">Nimmt alles aus dem Wagen von der Liste.</p>`:''}
- <p class="lf quelle" style="padding-top:18px">Namen und Bilder von <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, Lizenz ODbL.</p>`}
-const freiId=n=>'x-'+Waren.glatt(n).slice(0,50);
-function aufListe(id,w,l){tun(()=>{S.waren[id]=S.waren[id]||{n:w.n,...w.i?{i:w.i}:{}};
-  const x=S.kauf.find(x=>x.w===id&&!x.ok&&(x.l||'')===l);if(x)x.m=(x.m||1)+1;else S.kauf.push({id:uid(),w:id,n:S.waren[id].n,m:1,l,p:ich,o:Date.now()})})}
-let ks={q:'',st:''},ksUhr;
-B.ksuche=()=>`<div class="sb"><span></span><h2>Hinzufügen</h2><button type="button" class="tx fett" data-a="zu">Fertig</button></div><div class="sk" tabindex="-1"><p id="err" role="alert" hidden></p><label class="suchf">${LUPE}<input type="search" id="k-q" maxlength="60" placeholder="Zum Beispiel Hafermilch" aria-label="Produkt" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false"></label>
- <div class="chips" id="k-l" style="margin-top:12px">${['',...LAEDEN].map(l=>`<button type="button" class="btn" data-a="kladen" data-k="${esc(l)}" aria-pressed="${kl===l}">${l||'Egal wo'}</button>`).join('')}</div><div id="k-erg"></div></div>`;
-const drauf=(id,l)=>S.kauf.filter(x=>x.w===id&&!x.ok&&(x.l||'')===l).reduce((a,x)=>a+(x.m||1),0);
-const trefferRow=(id,w)=>{const n=drauf(id,kl);return`<button type="button" class="row ware winf treffer mitbild" data-a="kplus" data-id="${esc(id)}">${pbild(w)}<span><strong>${esc(w.n)}</strong></span><span class="plus${n?' da':''}" ${n?`aria-label="${n} auf der Liste"`:''}>${n>1?n:n?HAKEN:PLUS}</span></button>`};
-// Eigene Produkte zuerst, dann die aus der Datenbank. Die Liste erscheint beim Tippen von selbst
-function drawErg(){const z=$('k-erg');if(!z)return;const q=ks.q.trim(),t=Waren.glatt(q),bek=Object.entries(S.waren).filter(([,w])=>!t||t.split(' ').every(x=>Waren.glatt(w.n).includes(x))).sort((a,b)=>(b[1].k||0)-(a[1].k||0)||(a[1].n<b[1].n?-1:1)).slice(0,t?5:30),l=t.length>1?Waren.treffer(q).filter(p=>!S.waren[p.c]):[],m=x=>`<p class="mut" role="status" style="text-align:center;padding:26px 20px">${x}</p>`;
- z.innerHTML=(t?`<button type="button" class="nurtext" data-a="kfrei">${PLUS}<span>„${esc(q)}“ nur als Text ${drauf(freiId(q),kl)?'(steht drauf)':'aufschreiben'}</span></button>`:'')
- +(bek.length?`<h3 class="lh">${t?'Hattet ihr schon':'Schon mal gekauft'}</h3><div class="li">${bek.map(([id,w])=>trefferRow(id,w)).join('')}</div>`:'')
- +(l.length?`${bek.length?'<h3 class="lh">Produkte</h3>':''}<div class="li"${bek.length?'':` style="margin-top:${t?4:14}px"`}>${l.map(p=>trefferRow(p.c,p)).join('')}</div>`:'')
- +(t.length<2?bek.length?'':m('Tippe einfach los, die Produkte kommen von selbst.'):l.length||bek.length?'':ks.st==='laedt'?m('Einen Moment …'):ks.st==='fehler'?m(navigator.onLine===false?'Kein Internet, deshalb kommen keine Produkte.':'Die Produkte sind gerade nicht erreichbar.'):m('Dazu gibt es kein Produkt mit Bild.'))}
-async function nachladen(){const q=ks.q;try{await Waren.lade(q);if(ks.q===q){ks.st='';drawErg()}}catch{if(ks.q===q){ks.st='fehler';drawErg()}}}
-const ksLeer=()=>{clearTimeout(ksUhr);ks={q:'',st:''}};
-A.ksuche=()=>{ksLeer();auf('ksuche');drawErg();$('k-q').focus({preventScroll:true})};
-A.kladen=(d,b)=>{kl=d.k;try{localStorage.setItem(K+'-laden',kl)}catch{}for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);b.scrollIntoView({inline:'center',block:'nearest',behavior:ruhig()?'auto':'smooth'});drawErg()};
-A.kplus=d=>{const w=S.waren[d.id]||Waren.kennt(d.id);if(!w)return drawErg();aufListe(d.id,w,kl);drawErg()};
-A.kfrei=()=>{const n=ks.q.trim();if(!n)return;aufListe(freiId(n),{n:n[0].toUpperCase()+n.slice(1)},kl);ksLeer();$('k-q').value='';drawErg();$('k-q').focus()};
-document.addEventListener('input',e=>{if(e.target.id!=='k-q')return;ks.q=e.target.value;clearTimeout(ksUhr);const n=Waren.glatt(ks.q).length>1&&!Waren.da(ks.q);ks.st=n?'laedt':'';if(n)ksUhr=setTimeout(nachladen,220);drawErg()});
+ ${fertigL.length?`<h3 class="lh">Im Wagen</h3><div class="li">${fertigL.map(kaufRow).join('')}</div><div class="li" style="margin-top:22px"><button class="row mitte" data-a="kfertig" style="font-weight:600">Einkauf abschließen</button></div><p class="lf">Nimmt alles aus dem Wagen von der Liste.</p>`:''}`}
+function aufListe(id,n){tun(()=>{S.waren[id]=S.waren[id]||{n};S.kauf.push({id:uid(),w:id,n:S.waren[id].n,m:1,p:ich,o:Date.now()})})}
+let ks={q:'',m:''};
+B.ksuche=()=>`<div class="sb"><span></span><h2>Hinzufügen</h2><button type="button" class="tx fett" data-a="zu">Fertig</button></div><div class="sk" tabindex="-1"><p id="err" role="alert" hidden></p><label class="suchf">${LUPE}<input type="search" id="k-q" maxlength="60" placeholder="Zum Beispiel Hafermilch" aria-label="Produkt" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" id="k-x" data-a="kleer" aria-label="Eingabe löschen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8 8 8M16 8l-8 8"/></svg></button></label><p class="kmeld" id="k-m2" role="status"></p><div id="k-erg"></div></div>`;
+const drauf=id=>S.kauf.find(x=>x.w===id&&!x.ok);
+const kachel=(id,n)=>{const x=drauf(id);return`<button type="button" class="kach" data-a="kplus" data-id="${esc(id)}" aria-pressed="${!!x}">${pbild(id,n)}<span>${esc(n)}</span><b aria-hidden="true">${x&&(x.m||1)>1?x.m:HAKEN}</b></button>`};
+// Ohne Eingabe: was ihr schon hattet und dann alles nach Abteilung. Mit Eingabe: die passenden Produkte, bei jedem Buchstaben neu
+function drawErg(){const z=$('k-erg');if(!z)return;const q=ks.q.trim(),t=Waren.glatt(q),eig=Object.entries(S.waren).filter(([id,w])=>!t||!Waren.nach.has(id)&&t.split(' ').every(x=>Waren.glatt(w.n).includes(x))).sort((a,b)=>(b[1].k||0)-(a[1].k||0)||(a[1].n<b[1].n?-1:1)),g=l=>`<div class="kachs">${l}</div>`;$('k-x').hidden=!ks.q;$('k-m2').textContent=ks.m;
+ if(!t){const alt=eig.filter(([,w])=>w.k).slice(0,12);z.innerHTML=(alt.length?'<h3 class="lh">Kauft ihr oft</h3>'+g(alt.map(([id,w])=>kachel(id,w.n)).join('')):'')+Waren.abteilungen.map((a,k)=>{const l=Waren.liste.filter(p=>p.k===k);return l.length?`<h3 class="lh">${a}</h3>`+g(l.map(p=>kachel(p.id,p.n)).join('')):''}).join('');return}
+ const l=Waren.treffer(q,S.waren),frei=Waren.idVon(q),da=Waren.nach.has(frei)||eig.some(([id])=>id===frei);
+ z.innerHTML=(da?'':`<button type="button" class="nurtext" data-a="kfrei">${PLUS}<span>„${esc(q)}“ so aufschreiben</span></button>`)+(l.length||eig.length?g(eig.slice(0,6).map(([id,w])=>kachel(id,w.n)).join('')+l.map(p=>kachel(p.id,p.n)).join('')):'')}
+const ksNeu=m=>{ks={q:'',m};$('k-q').value='';drawErg();$('k-q').closest('.sk').scrollTop=0};
+A.ksuche=()=>{ks={q:'',m:''};auf('ksuche');drawErg();$('k-q').focus({preventScroll:true})};
+A.kleer=()=>{ksNeu('');$('k-q').focus({preventScroll:true})};
+// Antippen setzt drauf, noch mal antippen nimmt wieder runter. Nach einer Eingabe ist das Feld gleich frei für das nächste Produkt
+A.kplus=(d,b)=>{const id=d.id,x=drauf(id),n=Waren.nach.get(id)?.n||S.waren[id]?.n;if(!n)return drawErg();if(x)tun(()=>S.kauf=S.kauf.filter(y=>y.w!==id||y.ok));else aufListe(id,n);const m=x?`${n} ist wieder runter`:`${n} ist auf der Liste`;if(ks.q)return ksNeu(m);ks.m=m;$('k-m2').textContent=m;for(const k of document.querySelectorAll(`#k-erg [data-id="${CSS.escape(id)}"]`)){k.setAttribute('aria-pressed',!x);k.querySelector('b').innerHTML=HAKEN}};
+A.kfrei=()=>{const q=ks.q.trim().replace(/\s+/g,' ');if(!Waren.glatt(q))return;const n=q[0].toUpperCase()+q.slice(1);if(!drauf(Waren.idVon(n)))aufListe(Waren.idVon(n),n);ksNeu(n+' ist auf der Liste');$('k-q').focus({preventScroll:true})};
+document.addEventListener('input',e=>{if(e.target.id!=='k-q')return;ks={q:e.target.value,m:''};drawErg();e.target.closest('.sk').scrollTop=0});
 A.khak=d=>tun(()=>{const x=S.kauf.find(x=>x.id===d.id);if(x)if(x.ok)delete x.ok;else x.ok=Date.now()});
 A.wegK=d=>tun(()=>S.kauf=S.kauf.filter(x=>x.id!==d.id),'Von der Liste genommen');
 A.kfertig=()=>tun(()=>{for(const x of S.kauf)if(x.ok&&S.waren[x.w])S.waren[x.w].k=(S.waren[x.w].k||0)+1;S.kauf=S.kauf.filter(x=>!x.ok)},'Einkauf abgeschlossen');
-// Einzelnes Produkt: Menge, Notiz und Laden ändern
-B.kauf=a=>{const x=S.kauf.find(x=>x.id===a.id),w=ware(x);return kopf('Produkt')+`<div class="li"><div class="gross">${pbild(w)}<div><strong>${esc(w.n)}</strong></div></div></div>
- <div class="li" style="margin-top:22px"><div class="z"><span>Anzahl</span><div class="stufe"><button type="button" data-a="kmenge" data-k="-1" aria-label="Weniger">−</button><b id="k-m" aria-live="polite">${x.m||1}</b><button type="button" data-a="kmenge" data-k="1" aria-label="Mehr">+</button></div></div><div class="z voll"><input id="k-nt" maxlength="60" placeholder="Notiz, zum Beispiel die reifen" aria-label="Notiz" enterkeyhint="done" autocomplete="off" value="${esc(x.nt||'')}"></div></div>
- <div class="li" style="margin-top:22px"><div class="z block"><span>Laden</span><div class="chips" id="k-la" data-v="${esc(x.l||'')}">${['',...LAEDEN].map(l=>`<button type="button" class="btn" data-a="klaw" data-k="${esc(l)}" aria-pressed="${(x.l||'')===l}">${l||'Egal wo'}</button>`).join('')}</div></div></div>${weg('kweg','Von der Liste nehmen')}</div>`};
-A.kauf=d=>{if(!S.kauf.some(x=>x.id===d.id))return draw();auf('kauf',{id:d.id});$('k-la').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'})};
+// Einzelnes Produkt: Anzahl und Notiz ändern
+B.kauf=a=>{const x=S.kauf.find(x=>x.id===a.id),w=ware(x);return kopf('Produkt')+`<div class="li"><div class="gross">${pbild(x.w,w.n)}<div><strong>${esc(w.n)}</strong></div></div></div>
+ <div class="li" style="margin-top:22px"><div class="z"><span>Anzahl</span><div class="stufe"><button type="button" data-a="kmenge" data-k="-1" aria-label="Weniger">−</button><b id="k-m" aria-live="polite">${x.m||1}</b><button type="button" data-a="kmenge" data-k="1" aria-label="Mehr">+</button></div></div><div class="z voll"><input id="k-nt" maxlength="60" placeholder="Notiz, zum Beispiel die reifen" aria-label="Notiz" enterkeyhint="done" autocomplete="off" value="${esc(x.nt||'')}"></div></div>${weg('kweg','Von der Liste nehmen')}</div>`};
+A.kauf=d=>{if(!S.kauf.some(x=>x.id===d.id))return draw();auf('kauf',{id:d.id})};
 A.kmenge=d=>{offen.neu=true;$('k-m').textContent=Math.max(1,Math.min(99,+$('k-m').textContent+ +d.k))};
-A.klaw=d=>{offen.neu=true;const z=$('k-la');z.dataset.v=d.k;for(const x of z.children)x.setAttribute('aria-pressed',x.dataset.k===d.k);z.querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest',behavior:ruhig()?'auto':'smooth'})};
 A.kweg=()=>{const i=offen.a.id;zu();A.wegK({id:i})};
-const alt2=$('form').onsubmit;$('form').onsubmit=e=>{if(offen?.k==='ksuche'){e.preventDefault();return $('k-q').blur()}if(offen?.k!=='kauf')return alt2(e);e.preventDefault();const id=offen.a.id,l=$('k-la').dataset.v,m=+$('k-m').textContent,nt=$('k-nt').value.trim();
- zu();if(!S.kauf.some(x=>x.id===id))return meldung('Das Produkt wurde inzwischen von der Liste genommen');tun(()=>{const x=S.kauf.find(x=>x.id===id);x.m=m;x.l=l;if(nt)x.nt=nt;else delete x.nt;},'Gespeichert')};
+const alt2=$('form').onsubmit;$('form').onsubmit=e=>{if(offen?.k==='ksuche'){e.preventDefault();return $('k-q').blur()}if(offen?.k!=='kauf')return alt2(e);e.preventDefault();const id=offen.a.id,m=+$('k-m').textContent,nt=$('k-nt').value.trim();
+ zu();if(!S.kauf.some(x=>x.id===id))return meldung('Das Produkt wurde inzwischen von der Liste genommen');tun(()=>{const x=S.kauf.find(x=>x.id===id);x.m=m;if(nt)x.nt=nt;else delete x.nt;},'Gespeichert')};
 
 (async()=>{let i;try{i=JSON.parse(localStorage.getItem(K+'-ich'))}catch{}const{data:{session}}=await db.auth.getSession();
  if(i&&(session||navigator.onLine===false)&&(!session||session.user.id===i.uid))los(i,i.mail);
