@@ -39,8 +39,8 @@ window.Waren = (() => {
 
   // Sofort, ohne Internet: alles durchsuchen, was schon geladen ist
   function treffer(text) {
-    const wort = glatt(text).split(' ').filter(Boolean).slice(0, 6), da = new Set(), l = []; if (!wort.length) return l;
-    for (const p of alle.values()) { const w = passt(p, wort); if (w) l.push([w * 6 + Math.log2(1 + p.s) * 1.3 - Math.min(7, p.n.split(' ').length) * .9, p]); }
+    const wort = glatt(text).split(' ').filter(Boolean).slice(0, 6), da = new Set(), l = []; if (!wort.length) return l; const genauso = roh(text);
+    for (const p of alle.values()) { const w = passt(p, wort); if (w) l.push([w * 6 + Math.log2(1 + p.s) * 1.3 - Math.min(7, p.n.split(' ').length) * .9 + (genauso.every(x => p.n.toLowerCase().includes(x)) ? 4 : 0), p]); }
     return l.sort((a, b) => b[0] - a[0]).map(x => x[1]).filter(p => !da.has(p.g) && da.add(p.g)).slice(0, 30);
   }
   // Nachladen. Gibt true zurück, wenn etwas geladen wurde
