@@ -1,4 +1,4 @@
-Fluent Emoji (https://github.com/microsoft/fluentui-emoji), used in modified form in produkte-2a.webp and produkte-2b.webp
+Fluent Emoji (https://github.com/microsoft/fluentui-emoji), used in modified form in produkte-3a.webp and produkte-3b.webp
 
 MIT License
 
