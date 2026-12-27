@@ -1,0 +1,2 @@
+(async()=>{let a='';for(const q of['milch','hafermilch','spaghetti barilla','tofu','butter','ja! milch','bananen','Käse','cola','toilettenpapier'])try{const t=Date.now(),l=await Waren.suche(q);a+='### '+q+' '+l.length+' mitPreis '+l.filter(p=>Object.keys(p.pr).length).length+' '+(Date.now()-t)+'ms\n'+l.slice(0,8).map(p=>[p.n,p.b,p.g,p.i?'B':'-',Object.entries(p.pr).map(([k,v])=>k+' '+v[0]+' '+v[1]).join('; ')].join(' | ')).join('\n')+'\n'}catch(e){a+='FEHLER '+q+e+'\n'}
+document.getElementById('o').textContent=a+'FERTIG'})();
