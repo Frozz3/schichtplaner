@@ -47,12 +47,12 @@ window.Waren = (() => {
   // "moetadella" -> "Mortadella", damit auch die bestimmten Produkte trotz Tippfehler kommen
   const richtig = t => glatt(t).length > 3 && !treffer(t, {}, [wert]).length && treffer(t, {}, [ungefaehr])[0]?.n || t;
   // Selbst Aufgeschriebenes wie "Bio Bananen" bekommt das passende Bild und die passende Abteilung
-  const merk = new Map(), ZU_ALLGEMEIN = new Set('dose glas kochen mit und der die das zum aus dem asia feinkost pulver gewurz gericht fertiggericht mix kinder mini frische frischer express high protein light bio natur classic original vegetarisch pflanzlich kasten rote roter roten gelbe grune grunen weisse weisser schwarze schwarzer braune brauner dicke helle susser susse saure saurer susssaure ganze gross klein gemischtes getrocknete eingelegte passierte gehackte gemahlene gehobelte wund stilles medium geschmack kapseln'.split(' '));
+  const merk = new Map(), ZU_ALLGEMEIN = new Set('dose glas kochen mit und der die das zum aus dem asia feinkost pulver gewurz gericht fertiggericht mix kinder mini frische frischer express high protein light bio natur classic original vegetarisch pflanzlich kasten rote roter roten gelbe grune grunen weisse weisser schwarze schwarzer braune brauner dicke helle susser susse saure saurer susssaure ganze gross klein gemischtes getrocknete sauce sosse eingelegte passierte gehackte gemahlene gehobelte wund stilles medium geschmack kapseln'.split(' '));
   const suchwort = liste.flatMap(p => [[p.g, p, 4], ...p.g.split(' ').map(t => [t, p, 1]), ...p.a.split(' ').map(t => [t, p, 0])]).filter(([t]) => t.length > 2 && !ZU_ALLGEMEIN.has(t));
   function such(g) {
     const w = g.split(' '), voll = ' ' + g + ' '; let b = null, s = 0;
     for (const [t, p, plus] of suchwort) {
-      const a = voll.includes(' ' + t + ' ') ? 40 : !t.includes(' ') && t.length > 3 ? Math.max(...w.map(v => v.length > 3 && Math.abs(v.length - t.length) <= 2 && (v.startsWith(t) || t.startsWith(v)) ? 36 : v.endsWith(t) ? 20 : 0)) : 0, x = a && a + t.length + plus + (oft.has(p.id) ? .5 : 0);
+      const a = voll.includes(' ' + t + ' ') ? 40 : !t.includes(' ') && t.length > 3 ? Math.max(...w.map(v => v.length > 3 && Math.abs(v.length - t.length) <= 2 && (v.startsWith(t) || t.startsWith(v)) ? 36 : v.endsWith(t) ? 20 : 0)) : 0, x = a && a + t.length + plus + (oft.has(p.id) ? 3 : 0);
       if (x > s) { s = x; b = p; }
     }
     return b;
@@ -82,6 +82,11 @@ window.Waren = (() => {
     return m && !g.replace(/ /g, '').includes(m.replace(/ /g, '')) && !g.includes(' ' + m.split(' ')[0] + ' ') ? b + ' ' + n : n;
   }
   function gruppe(k) { for (const x of [...(k || [])].reverse()) { const p = nach.get(GRUPPE[String(x).replace(/^\w\w:/, '')]); if (p) return p; } return null; }
+  // Name und Warengruppe müssen zusammenpassen: "Milka Alpenmilch" ist Schokolade, keine Milch. Kühlregal und Fleisch gehen ineinander über
+  function zuordnen(n, g, f) {
+    const gleich = g && f && (f.k === g.k || [2, 3].includes(f.k) && [2, 3].includes(g.k)), p = g && !gleich ? g : f;
+    return p && /vega|vege|veggie/i.test(n) && nach.get(idVon('Veggie ' + p.n)) || p;
+  }
   function bestimmte(text) {
     const w = glatt(text).split(' ').filter(Boolean).slice(0, 6), da = new Set(), l = []; if (w.join('').length < 3) return l;
     for (const p of marken.values()) { let s = 0; for (let i = 0; i < w.length; i++) { const x = wert(p.g, w[i], i === w.length - 1); if (!x) { s = 0; break; } s += x; } if (s) l.push([s / w.length + Math.log2(1 + p.s) * .7 - Math.min(8, p.g.split(' ').length) * .3, p]); }
@@ -98,7 +103,7 @@ window.Waren = (() => {
       if (!r.ok) throw Error('Antwort ' + r.status); const d = await r.json(); if (!d.hits) throw Error('keine Antwort');
       for (const h of d.hits) {
         const n = String(h.product_name_de || '').trim(); if (n.length < 2 || n.length > 60 || /€|\d{7}/.test(n)) continue;
-        const v = name(n, marke(h.brands)).slice(0, 70), id = idVon(v), g = gruppe(h.categories), f = finde(id, v), p = g && (!f || f.k !== g.k) ? g : f;
+        const v = name(n, marke(h.brands)).slice(0, 70), id = idVon(v), g = gruppe(h.categories), f = finde(id, v), p = zuordnen(v, g, f);
         if (!marken.has(id)) marken.set(id, { id, n: v, g: glatt(v), s: +h.unique_scans_n || 0, b: p?.id });
       }
       fertig.set(k, true);
