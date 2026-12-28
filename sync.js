@@ -47,8 +47,8 @@ window.Abgleich = (() => {
     return neu;
   }
 
-  function starte({ db, haushalt, hole, speichere, gezeigt, zustand }) {
-    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = { planer_eintrag: m.bis || '', planer_einkauf: m.bis2 || '' }, laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000;
+  function starte({ db, angemeldet, keinNetz, haushalt, hole, speichere, gezeigt, zustand }) {
+    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = { planer_eintrag: m.bis || '', planer_einkauf: m.bis2 || '' }, laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000, gut = true;
     const merke = () => speichere.sichern({ basis, bis: bis.planer_eintrag, bis2: bis.planer_einkauf });
     async function ziehen(tab) {
       // etwas überlappen, falls zwei Handys genau gleichzeitig gespeichert haben
@@ -75,10 +75,12 @@ window.Abgleich = (() => {
     async function runde() {
       if (aus) return; if (navigator.onLine === false) { zustand('offline'); clearTimeout(uhr); uhr = setTimeout(runde, 15000); return; } if (laeuft) { nochmal = true; return; }
       laeuft = true; nochmal = false; clearTimeout(uhr);
+      // dauert es lange, ist der Empfang schlecht: das auch anzeigen
+      const zaeh = setTimeout(() => { if (!aus) { gut = false; zustand('offline'); } }, 6000);
       // erst der Kalender, dann der Einkauf: klemmt das eine, läuft das andere trotzdem
-      try { zustand('laedt'); for (const tab of ['planer_eintrag', 'planer_einkauf']) { if (await ziehen(tab)) gezeigt(); merke(); await senden(tab); } warte = 3000; zustand('ok'); }
-      catch (e) { zustand(navigator.onLine === false ? 'offline' : 'fehler', e); if (!aus) { uhr = setTimeout(runde, warte); warte = Math.min(warte * 2, 60000); } }
-      laeuft = false; if (nochmal && !aus) runde();
+      try { if (gut) zustand('laedt'); await angemeldet(); if (aus) return; for (const tab of ['planer_eintrag', 'planer_einkauf']) { if (await ziehen(tab)) gezeigt(); merke(); await senden(tab); } warte = 3000; gut = true; zustand('ok'); }
+      catch (e) { gut = false; if (!aus) { zustand(keinNetz(e) ? 'offline' : 'fehler', e); uhr = setTimeout(runde, warte); warte = Math.min(warte * 2, 60000); } }
+      clearTimeout(zaeh); laeuft = false; if (nochmal && !aus) runde();
     }
     const bald = () => { clearTimeout(uhr); uhr = setTimeout(runde, 350); };
     const wach = () => { if (document.visibilityState === 'visible') { lausche(); bald(); } };

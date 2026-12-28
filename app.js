@@ -225,14 +225,19 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
 
 // ---------- Anmeldung und Abgleich ----------
 const URL_='https://kywxgdvamncbopivlxzm.supabase.co',KEY='sb_publishable_2IjPljNFAf17vuWv8VpFYg_XLiKD6_q';
-const db=window.supabase.createClient(URL_,KEY,{auth:{detectSessionInUrl:false}});
+// Bei schlechtem Empfang bricht jede Anfrage nach 15 Sekunden ab, sonst bliebe der Abgleich hängen
+const mitFrist=(u,o={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);o.signal?.addEventListener('abort',()=>c.abort());return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
+const db=window.supabase.createClient(URL_,KEY,{auth:{detectSessionInUrl:false},global:{fetch:mitFrist}});
+// Ist das Gerät noch angemeldet? Ohne Netz lässt sich eine abgelaufene Anmeldung nicht erneuern, sie bleibt aber gespeichert
+const nochAngemeldet=()=>Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k));
+const keinNetz=e=>navigator.onLine===false||/fetch|load failed|network|abort|timed? ?out|verbindung/i.test(`${e?.name} ${e?.message||e}`);
 function standZeigen(){const n=sync?sync.offen():0,t=status==='ok'&&!n?'Alles gespeichert und abgeglichen.':status==='offline'?`Kein Internet.${n?` ${n===1?'Eine Änderung wird':n+' Änderungen werden'} nachgeschickt.`:''}`:status==='fehler'?`Der Abgleich klappt gerade nicht.${n?' Deine Änderungen sind auf diesem Gerät gespeichert.':''} Neuer Versuch läuft von selbst.`:'Wird abgeglichen.';
  $('stand').textContent=t;$('stand').hidden=!['offline','fehler'].includes(status);if($('stand2'))$('stand2').textContent=t}
 const vonAussen=()=>{sichern();const e=document.activeElement;if(tab==='ein'&&e?.tagName==='INPUT')return;const c=document.querySelector('#tray .chips')?.scrollLeft||0;draw();const x=document.querySelector('#tray .chips');if(x)x.scrollLeft=c};
 function los(m,email){hh=m.haushalt;ich=m.person;malP=ausP=ich;mail=email||'';let d;try{d=JSON.parse(localStorage.getItem(K))}catch{}
  if(d&&d.haushalt===hh&&d.S?.v===2){S={...leer(),...d.S};meta=d.meta}else{S=leer();meta=null}
  $('start').hidden=true;$('app').hidden=false;draw();sync?.ende();
- sync=Abgleich.starte({db,haushalt:hh,hole:()=>S,speichere:{laden:()=>meta,sichern:x=>{meta=x;sichern()}},gezeigt:vonAussen,zustand:(s,e)=>{status=s;if(e)console.warn('Abgleich',e.message||e);standZeigen()}})}
+ sync=Abgleich.starte({db,keinNetz,angemeldet:async()=>{const{data:{session},error}=await db.auth.getSession();if(session)return;if(!nochAngemeldet()){sync?.ende();sync=null;if(offen)zu();zeigStart('login');throw Error('abgemeldet')}throw error||Error('keine Verbindung')},haushalt:hh,hole:()=>S,speichere:{laden:()=>meta,sichern:x=>{meta=x;sichern()}},gezeigt:vonAussen,zustand:(s,e)=>{status=s;if(e)console.warn('Abgleich',e.message||e);standZeigen()}})}
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),alsApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const link=(location.hash.match(/^#einladung-([A-Za-z0-9-]{12,16})$/)||[])[1]||'';
 const feld=(id,l,x)=>`<label for="${id}">${l}<input id="${id}" ${x}></label>`;
@@ -308,9 +313,14 @@ A.kweg=()=>{const i=offen.a.id;zu();A.wegK({id:i})};
 const alt2=$('form').onsubmit;$('form').onsubmit=e=>{if(offen?.k==='ksuche'){e.preventDefault();return $('k-q').blur()}if(offen?.k!=='kauf')return alt2(e);e.preventDefault();const id=offen.a.id,m=+$('k-m').textContent,nt=$('k-nt').value.trim();
  zu();if(!S.kauf.some(x=>x.id===id))return meldung('Das Produkt wurde inzwischen von der Liste genommen');tun(()=>{const x=S.kauf.find(x=>x.id===id);x.m=m;if(nt)x.nt=nt;else delete x.nt;},'Gespeichert')};
 
-(async()=>{let i;try{i=JSON.parse(localStorage.getItem(K+'-ich'))}catch{}const{data:{session}}=await db.auth.getSession();
- if(i&&(session||navigator.onLine===false)&&(!session||session.user.id===i.uid))los(i,i.mail);
- else if(session){const f=await rein(session);if(f){zeigStart('login');$('k-err').textContent=f;$('k-err').hidden=false}}
+(async()=>{let i;try{i=JSON.parse(localStorage.getItem(K+'-ich'))}catch{}
+ // Wer angemeldet ist, sieht sofort seine gespeicherten Einträge. Die Anmeldung wird danach im Hintergrund erneuert
+ if(i&&nochAngemeldet()){los(i,i.mail);dienst();return}
+ const{data:{session}}=await db.auth.getSession();
+ if(session){const f=await rein(session);if(f){zeigStart('login');$('k-err').textContent=f;$('k-err').hidden=false}}
  else zeigStart(ios&&!alsApp?'hilfe':link?'neu':'login');
- if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+ dienst()})();
+// Die App startet immer aus dem Speicher des Handys. Gibt es eine neue Version, lädt sie im Hintergrund und erscheint gleich, solange noch nichts angefasst wurde, sonst beim nächsten Öffnen
+function dienst(){if(!('serviceWorker'in navigator))return;const w=navigator.serviceWorker,vorher=!!w.controller;let ruhe=true;for(const e of['pointerdown','keydown'])addEventListener(e,()=>ruhe=false,{once:true,capture:true});
+ w.addEventListener('controllerchange',()=>{if(vorher&&ruhe&&!offen)location.reload()});w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)r.update().catch(()=>{})})).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
 }
