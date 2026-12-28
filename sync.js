@@ -34,11 +34,30 @@ window.Abgleich = (() => {
   // Einkaufsliste und Produkte liegen in einer eigenen Tabelle. Unbekannte Arten bleiben unberührt, sonst würde eine alte App sie löschen.
   const TAB = { typ: 'planer_eintrag', termin: 'planer_eintrag', schicht: 'planer_eintrag', einst: 'planer_eintrag', kauf: 'planer_einkauf', ware: 'planer_einkauf' };
 
+  // Prüft jeden Eintrag vom Server, bevor er in die App darf: Daten, Uhrzeiten, Farben und Personen müssen genau die erwartete Form haben.
+  // So kann ein kaputter oder böswilliger Eintrag weder die App lahmlegen noch die Seite verändern. Freie Texte werden erst beim Anzeigen entschärft.
+  const oder = f => v => v === undefined || v === null || f(v), text = v => typeof v === 'string', zahl = v => typeof v === 'number' && isFinite(v), wahr = v => typeof v === 'boolean', muster = r => v => typeof v === 'string' && r.test(v);
+  const tag = v => /^\d{4}-\d\d-\d\d$/.test(v) && typeof v === 'string' && !isNaN(Date.parse(v)), zeit = oder(muster(/^([0-2]\d:[0-5]\d)?$/)), farbe = muster(/^#[0-9a-f]{6}$/i), person = muster(/^[ab]$/);
+  const FORM = {
+    typ: { name: text, kz: text, von: zeit, bis: zeit, pause: oder(zahl), farbe, arbeit: oder(wahr), o: oder(zahl), anr: oder(zahl) },
+    termin: { titel: text, p: muster(/^(a|b|ab)$/), date: tag, to: oder(tag), von: zeit, bis: zeit, ganz: oder(wahr), zaehl: oder(wahr), wdh: oder(muster(/^[a-z0-9]?$/)), k: oder(muster(/^[a-z]{0,8}$/)), jahr: oder(zahl), ort: oder(text), notiz: oder(text), ex: oder(v => Array.isArray(v) && v.every(tag)) },
+    schicht: { s: tag, p: person, t: text, von: zeit, bis: zeit, notiz: oder(text) },
+    kauf: { w: text, n: oder(text), m: oder(v => zahl(v) && v >= 1 && v <= 99), nt: oder(text), ok: oder(v => zahl(v) || wahr(v)), o: oder(zahl), p: oder(person) },
+    ware: { n: text, k: oder(zahl) },
+  };
+  function gueltig(art, id, d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
+    if (art === 'einst') return /^name-[ab]$/.test(id) ? text(d.v) : /^farbe-[ab]$/.test(id) && farbe(d.v);
+    if (art === 'schicht' && !/^\d{4}-\d\d-\d\d_[ab]_./.test(id)) return false;
+    return Object.entries(FORM[art]).every(([f, ok]) => ok(d[f]));
+  }
+
   // Zeilen vom Server übernehmen. Eigene, noch nicht gesendete Änderungen bleiben stehen.
   function empfange(S, basis, zeilen) {
     const j = flach(S); let neu = false;
     for (const z of zeilen) {
       if (!TAB[z.art]) continue;
+      if (!z.geloescht && !gueltig(z.art, z.id, z.daten)) { console.warn('Eintrag mit ungültiger Form übersprungen:', z.art); continue; }
       const k = z.art + '|' + z.id, v = z.geloescht ? undefined : canon(z.daten), alt = basis[k], hier = j.get(k);
       if (v === undefined) delete basis[k]; else basis[k] = v;
       if (hier === alt && hier !== v) { setze(S, k, v === undefined ? null : z.daten); if (v === undefined) j.delete(k); else j.set(k, v); neu = true; }
@@ -94,5 +113,5 @@ window.Abgleich = (() => {
     lausche(); runde();
     return { geaendert: bald, jetzt: runde, offen: () => offen(hole(), basis).length, ende() { aus = true; clearTimeout(uhr); clearInterval(takt); removeEventListener('online', wach); removeEventListener('pageshow', wach); document.removeEventListener('visibilitychange', wach); if (kanal) db.removeChannel(kanal); } };
   }
-  return { starte, flach, setze, offen, empfange, canon };
+  return { starte, flach, setze, offen, empfange, gueltig, canon };
 })();
