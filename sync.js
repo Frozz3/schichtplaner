@@ -2,7 +2,7 @@
 // Jede Schicht, jeder Termin und jede Einstellung ist ein eigener Eintrag. "basis" ist der Stand, den der Server zuletzt
 // bestätigt hat. Was davon abweicht, ist noch nicht gesendet. So gehen auch Eintragungen ohne Netz nicht verloren.
 window.Abgleich = (() => {
-  const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
+  const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(typeof v === 'string' ? v.replace(/\p{Cs}/gu, '\ufffd') : v);
 
   // App-Zustand -> einzelne Einträge
   function flach(S) {
@@ -67,7 +67,7 @@ window.Abgleich = (() => {
   }
 
   function starte({ db, angemeldet, keinNetz, haushalt, hole, speichere, gezeigt, zustand }) {
-    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = { planer_eintrag: m.bis || '', planer_einkauf: m.bis2 || '' }, laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000, gut = true;
+    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = { planer_eintrag: m.bis || '', planer_einkauf: m.bis2 || '' }, laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000, gut = true, abgelehnt = null;
     const merke = () => speichere.sichern({ basis, bis: bis.planer_eintrag, bis2: bis.planer_einkauf });
     async function ziehen(tab) {
       // etwas überlappen, falls zwei Handys genau gleichzeitig gespeichert haben
@@ -85,10 +85,16 @@ window.Abgleich = (() => {
       const l = offen(hole(), basis).filter(([k]) => TAB[k.slice(0, k.indexOf('|'))] === tab);
       for (let i = 0; i < l.length; i += 300) {
         const teil = l.slice(i, i + 300), rows = teil.map(([k, v]) => { const n = k.indexOf('|'); return { haushalt, art: k.slice(0, n), id: k.slice(n + 1), daten: v === null ? {} : JSON.parse(v), geloescht: v === null }; });
-        const { error } = await db.from(tab).upsert(rows, { onConflict: 'haushalt,art,id' });
-        if (error) throw error;
-        for (const [k, v] of teil) if (v === null) delete basis[k]; else basis[k] = v;
-        merke();
+        const fest = l => { for (const [k, v] of l) if (v === null) delete basis[k]; else basis[k] = v; merke(); };
+        // Lehnt die Datenbank einen Eintrag ab, wird so lange halbiert, bis nur noch dieser eine übrig ist. Alle anderen kommen trotzdem an
+        const hoch = async (a, b) => {
+          const { error } = await db.from(tab).upsert(rows.slice(a, b), { onConflict: 'haushalt,art,id' });
+          if (!error) return fest(teil.slice(a, b));
+          if (!/^(22|23|PGRST102)/.test(error.code || '')) throw error;
+          if (b - a === 1) { console.warn('Eintrag abgelehnt:', rows[a].art, error.code); abgelehnt = error; return; }
+          const m = (a + b) >> 1; await hoch(a, m); await hoch(m, b);
+        };
+        await hoch(0, rows.length);
       }
     }
     async function runde() {
@@ -97,7 +103,7 @@ window.Abgleich = (() => {
       // dauert es lange, ist der Empfang schlecht: das auch anzeigen
       const zaeh = setTimeout(() => { if (!aus) { gut = false; zustand('offline'); } }, 6000);
       // erst der Kalender, dann der Einkauf: klemmt das eine, läuft das andere trotzdem
-      try { if (gut) zustand('laedt'); await angemeldet(); if (aus) return; for (const tab of ['planer_eintrag', 'planer_einkauf']) { if (await ziehen(tab)) gezeigt(); merke(); await senden(tab); } warte = 3000; gut = true; zustand('ok'); }
+      try { abgelehnt = null; if (gut) zustand('laedt'); await angemeldet(); if (aus) return; for (const tab of ['planer_eintrag', 'planer_einkauf']) { if (await ziehen(tab)) gezeigt(); merke(); await senden(tab); } if (abgelehnt) throw abgelehnt; warte = 3000; gut = true; zustand('ok'); }
       catch (e) { gut = false; if (!aus) { zustand(keinNetz(e) ? 'offline' : 'fehler', e); uhr = setTimeout(runde, warte); warte = Math.min(warte * 2, 60000); } }
       clearTimeout(zaeh); laeuft = false; if (nochmal && !aus) runde();
     }

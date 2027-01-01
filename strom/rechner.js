@@ -34,7 +34,7 @@
     return h;
   }
   // Liest "16343,6", "16.343,6" und "16343.6"
-  function lies(x) { let s = String(x).replace(/\s/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return /^(\d+\.?\d*|\.\d+)$/.test(s) && isFinite(+s) ? +s : null; }
+  function lies(x) { let s = String(x).replace(/\s/g, '').replace(/[٠-٩۰-۹]/g, c => c.charCodeAt(0) & 15).replace('٫', ','); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return /^(\d+\.?\d*|\.\d+)$/.test(s) && isFinite(+s) ? +s : null; }
   const f = (w, n = 1) => w.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }), eingabe = w => w.toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: false }), datum = s => `${s.slice(8)}.${s.slice(5, 7)}.${s.slice(0, 4)}`;
 
   // Sicherungsdatei: dasselbe Format wie in der alten iPhone-App

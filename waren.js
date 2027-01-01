@@ -17,7 +17,8 @@ window.Waren = (() => {
     ["Tier & Baby", "Katzenfutter::lm|Katzenstreu::ln|Hundefutter::lo|Leckerlis::lp|Vogelfutter::lq|Windeln::lr|Feuchttücher::ls|Babybrei::lt|Babymilch:milchpulver:lu|Katzentrockenfutter:katzenfutter:lv|Katzensnacks:leckerlis:lw|Hundetrockenfutter:hundefutter:lx|Hundesnacks:leckerlis kauknochen:ly|Kotbeutel:hundebeutel:lz|Hamsterfutter:nagerfutter kaninchenfutter:m0|Heu:einstreu:m1|Fischfutter::m2|Vogelsand::m3|Meisenknödel:vogelfutter:m4|Babywaschlotion:babyshampoo:m5|Babyöl::m6|Wundschutzcreme:babycreme:m7|Fruchtquetschies:quetschie fruchtpüree:7s|Babykekse:hirsekringel:m8|Schnuller:fläschchen:m9|Stilleinlagen::ma"]
   ];
   const glatt = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const idVon = n => 'x-' + glatt(n).slice(0, 50), abteilungen = [...ROH.map(r => r[0]), 'Sonstiges'], liste = [];
+  const idVon = n => 'x-' + [...(glatt(n) || String(n || '').trim().toLowerCase())].slice(0, 50).join(''), // Emoji und fremde Schriften behalten ihren Text
+    abteilungen = [...ROH.map(r => r[0]), 'Sonstiges'], liste = [];
   ROH.forEach(([, t], k) => { for (const x of t.split('|')) { const [n, a, b] = x.split(':'); liste.push({ id: idVon(n), n, k, b: parseInt(b, 36), i: liste.length, g: glatt(n), a: glatt(a) }); } });
   const nach = new Map(liste.map(p => [p.id, p]));
   // Diese stehen bei gleich guten Treffern weiter vorn
