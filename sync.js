@@ -41,7 +41,7 @@ window.Abgleich = (() => {
   const FORM = {
     typ: { name: text, kz: text, von: zeit, bis: zeit, pause: oder(zahl), farbe, arbeit: oder(wahr), o: oder(zahl), anr: oder(zahl) },
     termin: { titel: text, p: muster(/^(a|b|ab)$/), date: tag, to: oder(tag), von: zeit, bis: zeit, ganz: oder(wahr), zaehl: oder(wahr), wdh: oder(muster(/^[a-z0-9]?$/)), k: oder(muster(/^[a-z]{0,8}$/)), jahr: oder(zahl), ort: oder(text), notiz: oder(text), ex: oder(v => Array.isArray(v) && v.every(tag)) },
-    schicht: { s: tag, p: person, t: text, von: zeit, bis: zeit, notiz: oder(text) },
+    schicht: { s: tag, p: person, t: text, tv: oder(text), von: zeit, bis: zeit, notiz: oder(text) },
     kauf: { w: text, n: oder(text), m: oder(v => zahl(v) && v >= 1 && v <= 99), nt: oder(text), ok: oder(v => zahl(v) || wahr(v)), o: oder(zahl), p: oder(person) },
     ware: { n: text, k: oder(zahl) },
   };
