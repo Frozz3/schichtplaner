@@ -8,15 +8,20 @@
   const abschnitte = l => l.slice(1).map((x, i) => { const von = l[i].d, tage = zwischen(von, x.d), kwh = x.s - l[i].s; return { von, bis: x.d, kwh, tage, proTag: tage > 0 ? kwh / tage : 0 }; });
   // Zählerstand an einem Tag, zwischen zwei Ablesungen gleichmäßig geschätzt
   function standAm(d, l) { const v = l.filter(x => x.d <= d).pop(); if (!v) return null; if (v.d === d) return v.s; const n = l.find(x => x.d > d); if (!n) return null; return v.s + (n.s - v.s) * zwischen(v.d, d) / zwischen(v.d, n.d); }
+  // Welcher Preis an einem Tag gilt. "preise" enthält die Preiswechsel nach Datum, davor gilt der Preis aus dem Tarif.
+  const preisAm = (d, tarif, preise) => { const k = Object.keys(preise || {}).sort().filter(x => x <= d).pop(); return k ? preise[k] : { arbeit: tarif.arbeit, grund: tarif.grund }; };
   // Das Abrechnungsjahr der letzten Ablesung. Es wechselt erst mit der ersten Ablesung nach dem Stichtag.
-  function jahr(ab, tarif) {
+  function jahr(ab, tarif, preise = {}) {
     const l = liste(ab); if (l.length < 2 || !tarif?.beginn) return null;
     const letzte = l[l.length - 1], st = tarif.beginn; let n = +letzte.d.slice(0, 4) - +st.slice(0, 4) + 1;
     while (plusJahre(st, n) >= letzte.d) n--;
     const beginn = plusJahre(st, n), ende = plusJahre(st, n + 1), am = standAm(beginn, l), basis = am === null ? l[0].d : beginn, basisStand = am === null ? l[0].s : am, tage = zwischen(basis, letzte.d);
     if (tage <= 0) return null;
     const verbrauch = letzte.s - basisStand, proTag = verbrauch / tage, rest = zwischen(letzte.d, ende), hoch = verbrauch + proTag * (zwischen(beginn, basis) + rest);
-    const kosten = hoch * tarif.arbeit / 100 + 12 * tarif.grund, abschlaege = tarif.abschlag * tarif.anzahl;
+    // Jeder Abschnitt zwischen zwei Preiswechseln wird mit seinem eigenen Preis gerechnet
+    const vor = proTag * zwischen(beginn, basis), bisTag = d => d <= basis ? proTag * zwischen(beginn, d) : d <= letzte.d ? vor + standAm(d, l) - basisStand : vor + verbrauch + proTag * zwischen(letzte.d, d);
+    const grenzen = [beginn, ...Object.keys(preise).filter(d => d > beginn && d < ende).sort(), ende], ganz = zwischen(beginn, ende);
+    const kosten = grenzen.slice(1).reduce((s, bis, i) => { const von = grenzen[i], p = preisAm(von, tarif, preise); return s + (bisTag(bis) - bisTag(von)) * p.arbeit / 100 + 12 * p.grund * zwischen(von, bis) / ganz; }, 0), abschlaege = tarif.abschlag * tarif.anzahl;
     return { beginn, ende, basis, basisStand, letzte, tage, verbrauch, proTag, rest, hoch, kosten, abschlaege, saldo: abschlaege - kosten };
   }
   // Prüft einen neuen Wert. "ohne" ist die Ablesung, die gerade geändert wird.
@@ -34,8 +39,8 @@
 
   // Sicherungsdatei: dasselbe Format wie in der alten iPhone-App
   const tag = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(t(v)) && aus(t(v)) === v, zahl = v => typeof v === 'number' && isFinite(v) && v >= 0;
-  const tarifOk = x => !!x && typeof x === 'object' && tag(x.beginn) && ['arbeit', 'grund', 'abschlag', 'plan'].every(k => zahl(x[k])) && Number.isInteger(x.anzahl) && x.anzahl >= 1 && x.anzahl <= 12;
-  const ausDatei = text => { const d = JSON.parse(text), ab = {}, r = d.tarif; for (const x of d.ablesungen) { if (!tag(x.datum) || !zahl(x.stand)) throw Error('Ablesung'); ab[x.datum] = x.stand; } const tarif = r ? { beginn: r.abrechnungsbeginn, arbeit: r.arbeitspreisCt, grund: r.grundpreisMonat, abschlag: r.abschlagMonat, anzahl: r.abschlaegeProJahr, plan: r.festgelegtKwh } : null; if (tarif && !tarifOk(tarif)) throw Error('Tarif'); return { ab, tarif }; };
-  const alsDatei = (ab, r) => JSON.stringify({ version: 1, ablesungen: liste(ab).map(x => ({ datum: x.d, stand: x.s })), ...(r ? { tarif: { abrechnungsbeginn: r.beginn, arbeitspreisCt: r.arbeit, grundpreisMonat: r.grund, abschlagMonat: r.abschlag, abschlaegeProJahr: r.anzahl, festgelegtKwh: r.plan } } : {}) }, null, 2);
-  g.Rechner = { t, aus, zwischen, plusJahre, liste, abschnitte, standAm, jahr, pruefe, lies, f, eingabe, datum, tag, zahl, tarifOk, ausDatei, alsDatei };
+  const tarifOk = x => !!x && typeof x === 'object' && tag(x.beginn) && ['arbeit', 'grund', 'abschlag', 'plan'].every(k => zahl(x[k])) && Number.isInteger(x.anzahl) && x.anzahl >= 1 && x.anzahl <= 12, preisOk = x => !!x && typeof x === 'object' && zahl(x.arbeit) && zahl(x.grund);
+  const ausDatei = text => { const d = JSON.parse(text), ab = {}, preise = {}, r = d.tarif; for (const x of d.ablesungen) { if (!tag(x.datum) || !zahl(x.stand)) throw Error('Ablesung'); ab[x.datum] = x.stand; } const tarif = r ? { beginn: r.abrechnungsbeginn, arbeit: r.arbeitspreisCt, grund: r.grundpreisMonat, abschlag: r.abschlagMonat, anzahl: r.abschlaegeProJahr, plan: r.festgelegtKwh } : null; if (tarif && !tarifOk(tarif)) throw Error('Tarif'); for (const x of d.preiswechsel || []) { const p = { arbeit: x.arbeitspreisCt, grund: x.grundpreisMonat }; if (!tag(x.ab) || !preisOk(p)) throw Error('Preis'); preise[x.ab] = p; } return { ab, tarif, preise }; };
+  const alsDatei = (ab, r, preise = {}) => JSON.stringify({ version: 1, ablesungen: liste(ab).map(x => ({ datum: x.d, stand: x.s })), ...(r ? { tarif: { abrechnungsbeginn: r.beginn, arbeitspreisCt: r.arbeit, grundpreisMonat: r.grund, abschlagMonat: r.abschlag, abschlaegeProJahr: r.anzahl, festgelegtKwh: r.plan } } : {}), ...(Object.keys(preise).length ? { preiswechsel: Object.keys(preise).sort().map(d => ({ ab: d, arbeitspreisCt: preise[d].arbeit, grundpreisMonat: preise[d].grund })) } : {}) }, null, 2);
+  g.Rechner = { t, aus, zwischen, plusJahre, liste, abschnitte, standAm, preisAm, jahr, pruefe, lies, f, eingabe, datum, tag, zahl, tarifOk, preisOk, ausDatei, alsDatei };
 })(typeof window === 'undefined' ? globalThis : window);

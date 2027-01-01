@@ -1,11 +1,11 @@
 // Abgleich mit der Datenbank. "basis" ist der Stand, den der Server zuletzt bestätigt hat. Was davon abweicht, ist noch nicht gesendet.
 // So gehen auch Eintragungen ohne Netz nicht verloren.
 window.Abgleich = (() => {
-  const canon = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v), TAB = 'strom_eintrag', { tag, zahl, tarifOk } = window.Rechner;
-  const flach = S => { const m = new Map(); for (const d in S.ab) m.set('ablesung|' + d, canon({ stand: S.ab[d] })); if (S.tarif) m.set('tarif|jetzt', canon(S.tarif)); return m; };
-  const setze = (S, k, d) => { const [art, id] = k.split('|'); if (art === 'ablesung') { if (d) S.ab[id] = d.stand; else delete S.ab[id]; } else S.tarif = d ? { beginn: d.beginn, arbeit: d.arbeit, grund: d.grund, abschlag: d.abschlag, anzahl: d.anzahl, plan: d.plan } : null; };
+  const canon = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v), TAB = 'strom_eintrag', { tag, zahl, tarifOk, preisOk } = window.Rechner;
+  const flach = S => { const m = new Map(); for (const d in S.ab) m.set('ablesung|' + d, canon({ stand: S.ab[d] })); if (S.tarif) m.set('tarif|jetzt', canon(S.tarif)); for (const d in S.preise) m.set('tarif|' + d, canon(S.preise[d])); return m; };
+  const setze = (S, k, d) => { const [art, id] = k.split('|'); if (art === 'ablesung') { if (d) S.ab[id] = d.stand; else delete S.ab[id]; } else if (id !== 'jetzt') { if (d) S.preise[id] = { arbeit: d.arbeit, grund: d.grund }; else delete S.preise[id]; } else S.tarif = d ? { beginn: d.beginn, arbeit: d.arbeit, grund: d.grund, abschlag: d.abschlag, anzahl: d.anzahl, plan: d.plan } : null; };
   // Jeder Eintrag muss genau die erwartete Form haben, sonst kommt er nicht in die App
-  const gueltig = (art, id, d) => !!d && typeof d === 'object' && (art === 'ablesung' ? tag(id) && zahl(d.stand) : art === 'tarif' && id === 'jetzt' && tarifOk(d));
+  const gueltig = (art, id, d) => !!d && typeof d === 'object' && (art === 'ablesung' ? tag(id) && zahl(d.stand) : art === 'tarif' && (id === 'jetzt' ? tarifOk(d) : tag(id) && preisOk(d)));
   const offen = (S, basis) => { const j = flach(S), r = []; for (const [k, v] of j) if (basis[k] !== v) r.push([k, v]); for (const k in basis) if (!j.has(k)) r.push([k, null]); return r; };
   function empfange(S, basis, zeilen) {
     const j = flach(S); let neu = false;
@@ -19,8 +19,9 @@ window.Abgleich = (() => {
     return neu;
   }
   function starte({ db, angemeldet, keinNetz, uid, hole, speichere, gezeigt, zustand }) {
-    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = m.bis || '', laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000, gut = true;
-    const merke = () => speichere.sichern({ basis, bis });
+    const m = speichere.laden() || {}; let basis = m.basis || {}, bis = m.v === 2 ? m.bis || '' : '', // v 2 kennt Preiswechsel. Ältere Versionen haben sie übersprungen, deshalb wird einmal alles neu geholt
+      laeuft = false, nochmal = false, kanal, uhr, aus = false, warte = 3000, gut = true;
+    const merke = () => speichere.sichern({ v: 2, basis, bis });
     async function ziehen() {
       const ab = bis ? new Date(Date.parse(bis) - 120000).toISOString() : '1970-01-01T00:00:00Z'; let von = 0, neu = false, max = bis;
       for (;;) {
